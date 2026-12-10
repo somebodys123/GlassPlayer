@@ -18,6 +18,7 @@ DEFAULTS = {
     "locked": False,             # 锁定位置
     "pos": None,                 # [x, y]，None 表示默认左下角
     "size": None,                # [w, h]，None 表示默认大小
+    "language": "en",            # 界面语言："en" 英文 / "zh" 简体中文
     "volume": 70,
     "mode": 0,                   # 0 顺序 1 列表循环 2 单曲循环 3 随机
     "last_track": None,

@@ -4,10 +4,11 @@ from functools import partial
 
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
-from PySide6.QtWidgets import (QCheckBox, QColorDialog, QFileDialog, QHBoxLayout,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QFileDialog, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QSlider, QVBoxLayout, QWidget)
 
 from config import DEFAULTS
+from i18n import LANGS, language, on_change, tr
 from widgets import GlassWindow, css_rgba, draw_icon, make_font
 
 TEXT_PRESETS = ["#E8E4DF", "#FFFFFF", "#D9CBB8", "#C9B8A6", "#B8C4CC"]
@@ -40,18 +41,23 @@ class ColorRow(QWidget):
         self.edit = QLineEdit()
         self.edit.setMaxLength(7)
         self.edit.setFixedWidth(90)
-        self.edit.setAccessibleName("十六进制颜色")
         self.edit.editingFinished.connect(self._from_edit)
         lay.addWidget(self.edit)
-        pick = QPushButton("自定义")
-        pick.setCursor(Qt.PointingHandCursor)
-        pick.clicked.connect(self._pick)
-        lay.addWidget(pick)
-        reset = QPushButton("默认")
-        reset.setCursor(Qt.PointingHandCursor)
-        reset.clicked.connect(lambda: self.set_value(self.default))
-        lay.addWidget(reset)
+        self.pick_btn = QPushButton()
+        self.pick_btn.setCursor(Qt.PointingHandCursor)
+        self.pick_btn.clicked.connect(self._pick)
+        lay.addWidget(self.pick_btn)
+        self.reset_btn = QPushButton()
+        self.reset_btn.setCursor(Qt.PointingHandCursor)
+        self.reset_btn.clicked.connect(lambda: self.set_value(self.default))
+        lay.addWidget(self.reset_btn)
+        self.retranslate()
         self.set_value(value, emit=False)
+
+    def retranslate(self):
+        self.edit.setAccessibleName(tr("hex_color"))
+        self.pick_btn.setText(tr("custom"))
+        self.reset_btn.setText(tr("default"))
 
     def set_value(self, c, emit=True):
         q = QColor(c)
@@ -75,7 +81,7 @@ class ColorRow(QWidget):
         self.set_value(t)
 
     def _pick(self):
-        c = QColorDialog.getColor(QColor(self.value), self.window(), "选择颜色")
+        c = QColorDialog.getColor(QColor(self.value), self.window(), tr("dlg_color"))
         if c.isValid():
             self.set_value(c.name())
 
@@ -86,50 +92,64 @@ class SettingsDialog(GlassWindow):
     def __init__(self, cfg):
         super().__init__(cfg, Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint,
                          style="solid")
-        self.setWindowTitle("GlassPlayer 设置")
+        self.setWindowTitle(tr("settings_window"))
         self.setFixedWidth(500)
         self._drag = None
+        self._tr = []                   # (控件, 翻译键, 设置方法)，切换语言时统一刷新
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(28, 22, 22, 24)
+        lay.setContentsMargins(28, 26, 22, 24)
         lay.setSpacing(14)
 
-        head = QHBoxLayout()
-        t1 = QLabel("Settings")
-        t1.setObjectName("big")
-        t2 = QLabel("设置")
-        t2.setObjectName("dim")
-        head.addWidget(t1)
-        head.addSpacing(8)
-        head.addWidget(t2, 0, Qt.AlignBottom)
-        head.addStretch(1)
+        # 关闭按钮浮在右上角，不占单独一行
         self.close_btn = _CloseButton()
+        self.close_btn.setParent(self)
+        self.close_btn.move(self.width() - self.close_btn.width() - 12, 10)
         self.close_btn.clicked.connect(self.hide)
-        head.addWidget(self.close_btn)
-        lay.addLayout(head)
 
-        def section(title, w):
-            lab = QLabel(title)
+        def section(key, w):
+            lab = QLabel(tr(key))
             lab.setObjectName("dim")
+            self._tr.append((lab, key, lab.setText))
             lay.addWidget(lab)
             lay.addWidget(w)
 
+        # 语言切换：两个互斥的开关按钮
+        lang_w = QWidget()
+        ll = QHBoxLayout(lang_w)
+        ll.setContentsMargins(0, 0, 0, 0)
+        ll.setSpacing(8)
+        self.lang_group = QButtonGroup(self)
+        self.lang_group.setExclusive(True)
+        self.lang_btns = {}
+        for code, name in LANGS.items():
+            b = QPushButton(name)
+            b.setCheckable(True)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setMinimumWidth(96)
+            b.setChecked(code == language())
+            b.clicked.connect(partial(self._set_language, code))
+            self.lang_group.addButton(b)
+            self.lang_btns[code] = b
+            ll.addWidget(b)
+        ll.addStretch(1)
+        section("language", lang_w)
         self.text_row = ColorRow(TEXT_PRESETS, cfg.get("text_color"), DEFAULTS["text_color"])
         self.text_row.changed.connect(lambda v: self._set("text_color", v))
-        section("文字颜色", self.text_row)
+        section("text_color", self.text_row)
 
         self.icon_row = ColorRow(ICON_PRESETS, cfg.get("icon_color"), DEFAULTS["icon_color"])
         self.icon_row.changed.connect(lambda v: self._set("icon_color", v))
-        section("按钮图标颜色", self.icon_row)
+        section("icon_color", self.icon_row)
 
         self.theme_row = ColorRow(THEME_PRESETS, cfg.get("theme_color"), DEFAULTS["theme_color"])
         self.theme_row.changed.connect(lambda v: self._set("theme_color", v))
-        section("主题色", self.theme_row)
+        section("theme_color", self.theme_row)
 
         self.opacity, op_w = self._slider(0, 80, cfg.get("bg_opacity"), "bg_opacity")
-        section("播放器背景阴影深浅", op_w)
+        section("bg_depth", op_w)
         self.scale, sc_w = self._slider(80, 130, cfg.get("font_scale"), "font_scale")
-        section("字体大小", sc_w)
+        section("font_size", sc_w)
 
         folder = QWidget()
         fl = QHBoxLayout(folder)
@@ -137,14 +157,15 @@ class SettingsDialog(GlassWindow):
         fl.setSpacing(8)
         self.dir_edit = QLineEdit(cfg.get("music_dir"))
         self.dir_edit.setReadOnly(True)
-        self.dir_edit.setAccessibleName("音乐文件夹")
-        browse = QPushButton("浏览")
+        browse = QPushButton()
         browse.setObjectName("accent")
         browse.setCursor(Qt.PointingHandCursor)
         browse.clicked.connect(self.choose_folder)
+        self._tr.append((browse, "browse", browse.setText))
+        self._tr.append((self.dir_edit, "music_folder", self.dir_edit.setAccessibleName))
         fl.addWidget(self.dir_edit, 1)
         fl.addWidget(browse)
-        section("音乐文件夹", folder)
+        section("music_folder", folder)
 
         line = QWidget()
         line.setFixedHeight(1)
@@ -152,17 +173,39 @@ class SettingsDialog(GlassWindow):
         lay.addSpacing(4)
         lay.addWidget(line)
 
-        self.auto_cb = QCheckBox("开机自启")
-        self.keys_cb = QCheckBox("接管键盘媒体键（播放/暂停、上一首、下一首）")
-        self.lock_cb = QCheckBox("锁定位置（不能拖动）")
-        for cb, key in ((self.auto_cb, "autostart"), (self.keys_cb, "media_keys"), (self.lock_cb, "locked")):
+        self.auto_cb = QCheckBox()
+        self.keys_cb = QCheckBox()
+        self.lock_cb = QCheckBox()
+        for cb, key, label in ((self.auto_cb, "autostart", "autostart"),
+                               (self.keys_cb, "media_keys", "media_keys"),
+                               (self.lock_cb, "locked", "lock")):
             cb.setChecked(bool(cfg.get(key)))
             cb.setCursor(Qt.PointingHandCursor)
             cb.toggled.connect(partial(self._set, key))
+            self._tr.append((cb, label, cb.setText))
             lay.addWidget(cb)
+
+        self._tr.append((self.close_btn, "close", self.close_btn.setToolTip))
+        self._tr.append((self.close_btn, "close", self.close_btn.setAccessibleName))
+        self.retranslate()
+        on_change(self.retranslate)
 
         self.apply_style()
         self.adjustSize()
+        self.close_btn.raise_()
+
+    def retranslate(self):
+        """界面语言切换后刷新所有文字"""
+        self.setWindowTitle(tr("settings_window"))
+        for w, key, setter in self._tr:
+            setter(tr(key))
+        for row in (self.text_row, self.icon_row, self.theme_row):
+            row.retranslate()
+        for code, b in self.lang_btns.items():
+            b.setChecked(code == language())
+
+    def _set_language(self, code, *_):
+        self._set("language", code)
 
     def _slider(self, lo, hi, val, key):
         w = QWidget()
@@ -190,7 +233,7 @@ class SettingsDialog(GlassWindow):
         self.changed.emit(key, value)
 
     def choose_folder(self):
-        d = QFileDialog.getExistingDirectory(self, "选择音乐文件夹", self.cfg.get("music_dir"))
+        d = QFileDialog.getExistingDirectory(self, tr("dlg_folder"), self.cfg.get("music_dir"))
         if d:
             self.dir_edit.setText(d)
             self._set("music_dir", d)
@@ -222,6 +265,7 @@ class SettingsDialog(GlassWindow):
             QPushButton {{ background: rgba(255,255,255,18); border: 1px solid rgba(255,255,255,45);
                 border-radius: 9px; padding: 7px 12px; }}
             QPushButton:hover {{ background: rgba(255,255,255,34); }}
+            QPushButton:checked {{ background: {css_rgba(theme, 230)}; border: 1px solid {css_rgba(text, 170)}; }}
             QPushButton#accent {{ background: {css_rgba(theme, 200)}; }}
             QPushButton#accent:hover {{ background: {theme}; }}
             QSlider::groove:horizontal {{ height: 3px; background: rgba(255,255,255,40); border-radius: 1px; }}
@@ -269,8 +313,8 @@ class _CloseButton(QPushButton):
         self.color = "#E8E4DF"
         self.setFixedSize(40, 40)
         self.setCursor(Qt.PointingHandCursor)
-        self.setAccessibleName("关闭")
-        self.setToolTip("关闭")
+        self.setAccessibleName("Close")
+        self.setToolTip("Close")
 
     def paintEvent(self, _):
         p = QPainter(self)

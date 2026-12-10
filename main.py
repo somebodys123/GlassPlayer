@@ -9,7 +9,8 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QSystemTrayIcon
 
 import winsys
 from config import Config
-from player import PlayerCore
+from i18n import on_change, set_language, tr
+from player import PlayerCore, artist_name, artist_name
 from settings_dialog import SettingsDialog
 from widgets import PlaylistPanel, PlayerWidget, draw_icon, mix
 
@@ -39,6 +40,7 @@ class App:
     def __init__(self, qapp: QApplication):
         self.qapp = qapp
         self.cfg = Config()
+        set_language(self.cfg.get("language"))      # 必须在创建界面之前
         # exe 被移动过时，重新写入自启路径
         if self.cfg.get("autostart"):
             winsys.set_autostart(True)
@@ -61,7 +63,8 @@ class App:
         self.tray.show()
 
         self.core.trackChanged.connect(self.update_tooltip)
-        self.core.playingChanged.connect(lambda on: self.act_play.setText("暂停" if on else "播放"))
+        self.core.playingChanged.connect(lambda on: self.act_play.setText(tr("pause" if on else "play")))
+        on_change(self.retranslate)
 
         self.widget.place()
         self.widget.show()
@@ -81,28 +84,44 @@ class App:
             QMenu::separator { height: 1px; background: rgba(255,255,255,30); margin: 5px 8px; }
             QMenu::indicator { width: 14px; height: 14px; margin-left: 4px; }
         """)
-        self.act_play = QAction("播放", m, triggered=self.core.toggle)
+        self._tr_actions = []           # (动作, 翻译键)，切换语言时统一刷新
+
+        def add(key, checkable=False, triggered=None):
+            a = QAction(tr(key), m, checkable=checkable)
+            if triggered is not None:
+                a.triggered.connect(triggered)
+            m.addAction(a)
+            self._tr_actions.append((a, key))
+            return a
+
+        self.act_play = QAction(tr("pause" if self.core.is_playing() else "play"), m,
+                                triggered=self.core.toggle)
         m.addAction(self.act_play)
-        m.addAction(QAction("上一首", m, triggered=self.core.prev))
-        m.addAction(QAction("下一首", m, triggered=lambda: self.core.next(auto=False)))
+        add("prev", triggered=self.core.prev)
+        add("next", triggered=lambda: self.core.next(auto=False))
         m.addSeparator()
-        m.addAction(QAction("选择音乐文件夹…", m, triggered=self.choose_folder))
-        m.addAction(QAction("重新扫描音乐", m, triggered=lambda: self.core.scan(self.cfg.get("music_dir"))))
-        m.addAction(QAction("设置…", m, triggered=self.settings.open))
+        add("choose_folder_menu", triggered=self.choose_folder)
+        add("rescan", triggered=lambda: self.core.scan(self.cfg.get("music_dir")))
+        add("settings_menu", triggered=self.settings.open)
         m.addSeparator()
-        self.act_lock = QAction("锁定位置", m, checkable=True)
+        self.act_lock = add("lock", checkable=True)
         self.act_lock.setChecked(bool(self.cfg.get("locked")))
         self.act_lock.toggled.connect(lambda v: self.menu_set("locked", v))
-        m.addAction(self.act_lock)
-        self.act_auto = QAction("开机自启", m, checkable=True)
+        self.act_auto = add("autostart", checkable=True)
         self.act_auto.setChecked(bool(self.cfg.get("autostart")))
         self.act_auto.toggled.connect(lambda v: self.menu_set("autostart", v))
-        m.addAction(self.act_auto)
-        m.addAction(QAction("回到左下角", m, triggered=lambda: self.widget.place(reset=True)))
-        m.addAction(QAction("恢复默认大小", m, triggered=self.widget.reset_size))
+        add("reset_pos", triggered=lambda: self.widget.place(reset=True))
+        add("reset_size", triggered=self.widget.reset_size)
         m.addSeparator()
-        m.addAction(QAction("退出", m, triggered=self.qapp.quit))
+        add("quit", triggered=self.qapp.quit)
         return m
+
+    def retranslate(self):
+        """界面语言切换后刷新菜单和托盘提示"""
+        for a, key in self._tr_actions:
+            a.setText(tr(key))
+        self.act_play.setText(tr("pause" if self.core.is_playing() else "play"))
+        self.update_tooltip()
 
     def menu_set(self, key, value):
         self.cfg.set(key, value)
@@ -110,7 +129,7 @@ class App:
         self.settings.sync()
 
     def choose_folder(self):
-        d = QFileDialog.getExistingDirectory(None, "选择音乐文件夹", self.cfg.get("music_dir"))
+        d = QFileDialog.getExistingDirectory(None, tr("dlg_folder"), self.cfg.get("music_dir"))
         if d:
             self.cfg.set("music_dir", d)
             self.on_setting("music_dir", d)
@@ -122,11 +141,13 @@ class App:
 
     def update_tooltip(self, *_):
         t = self.core.current()
-        self.tray.setToolTip(f'GlassPlayer\n{t["title"]} - {t["artist"]}' if t else "GlassPlayer")
+        self.tray.setToolTip(f'GlassPlayer\n{t["title"]} - {artist_name(t)}' if t else "GlassPlayer")
 
     # ---------- 设置生效 ----------
     def on_setting(self, key, value):
-        if key in ("text_color", "icon_color", "theme_color", "font_scale", "bg_opacity"):
+        if key == "language":
+            set_language(value)     # 各窗口已通过 on_change 注册，会自动刷新文字
+        elif key in ("text_color", "icon_color", "theme_color", "font_scale", "bg_opacity"):
             self.widget.apply_style()
             self.panel.apply_style()
             self.settings.apply_style()

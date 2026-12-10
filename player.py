@@ -6,12 +6,22 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QThread, QTimer, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
+from i18n import tr
+
 AUDIO_EXT = {".mp3", ".flac", ".wav", ".m4a", ".ogg", ".aac", ".wma", ".opus"}
-MODE_NAMES = ["顺序播放", "列表循环", "单曲循环", "随机播放"]
+
+
+def mode_name(i: int) -> str:
+    return tr(f"mode_{i}")
+
+
+def artist_name(track: dict) -> str:
+    """歌手名；标签里没有时按当前语言显示"未知艺术家" """
+    return track.get("artist") or tr("unknown_artist")
 
 
 def read_meta(path: Path) -> dict:
-    title, artist, length = path.stem, "未知艺术家", 0.0
+    title, artist, length = path.stem, "", 0.0
     try:
         import mutagen
         f = mutagen.File(str(path), easy=True)

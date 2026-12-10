@@ -1,78 +1,83 @@
 # GlassPlayer
 
-桌面左下角的极简毛玻璃音乐播放器（Windows，基于 PySide6）。背景几乎透明，只留一层柔和的淡阴影，播放进度显示在播放按钮外圈。
+**English** | [简体中文](README.zh-CN.md)
 
-## 功能
+A minimalist, frosted-glass music player that sits in the bottom-left corner of your desktop (Windows, built with PySide6). The background is almost transparent, with just a soft, fading shadow, and playback progress is drawn as a ring around the play button.
 
-- 圆环进度播放按钮，点击圆环可跳转
-- 顺序播放 / 列表循环 / 单曲循环 / 随机播放
-- 展开式播放列表，双击或回车切歌
-- 滚轮调音量，支持键盘媒体键
-- 托盘图标、开机自启、位置锁定
-- 可拖动位置，也可拖动边缘和角落调节窗口大小
-- 文字、图标、主题色、背景阴影深浅、字体大小均可自定义，改动立即生效
+## Features
 
-支持格式：mp3 / flac / wav / m4a / ogg / aac / opus。
+- Ring-style play button with progress; click the ring to seek
+- Play in order / Repeat all / Repeat one / Shuffle
+- Expandable playlist; double-click or press Enter to play a track
+- Mouse wheel volume control and keyboard media key support
+- Tray icon, start with Windows, position lock
+- Drag to move; drag an edge or corner to resize the window
+- Interface language switchable between English and Chinese (Settings → Language), applied instantly
+- Text color, icon color, theme color, shadow depth and font size are all customizable, with changes applied instantly
 
-## 快速开始
+Supported formats: mp3 / flac / wav / m4a / ogg / aac / opus.
 
-需要 Python 3.10 或更新版本（安装时勾选 **Add python.exe to PATH**）。
+## Quick start
 
-**直接运行**（不打包）：双击 `run.bat`。
+Requires Python 3.10 or newer (tick **Add python.exe to PATH** during installation).
 
-**打包成 exe**（只需做一次）：
+**Run directly** (no packaging): double-click `run.bat`.
 
-1. 双击 `build.bat`，它会自动安装依赖并打包，需要联网，几分钟后完成。
-2. 打包好的程序在 `dist\GlassPlayer.exe`，可以移到任意位置。
+**Build an exe** (only needed once):
 
-手动安装依赖：
+1. Double-click `build.bat`. It installs the dependencies and packages the app automatically. An internet connection is required and it takes a few minutes.
+2. The finished program is at `dist\GlassPlayer.exe`, and can be moved anywhere.
+
+Or install the dependencies manually:
 
 ```bash
 pip install -r requirements.txt
 python main.py
 ```
 
-## 第一次使用
+## First run
 
-1. 运行后播放器出现在屏幕左下角。
-2. 默认读取"音乐"文件夹（`C:\Users\<用户名>\Music`）。放在别处的话：右键播放器 → **选择音乐文件夹**。
-3. 右键播放器 → 勾选 **开机自启**。
+1. The player appears in the bottom-left corner of the screen.
+2. By default it reads your Music folder (`C:\Users\<your user name>\Music`). If your music is elsewhere: right-click the player → **Choose music folder…**.
+3. Right-click the player → tick **Start with Windows**.
 
-## 操作
+## Controls
 
-| 操作 | 说明 |
+| Action | What it does |
 | --- | --- |
-| 中间圆形按钮 | 播放 / 暂停；外圈是进度，点圆环可以跳转 |
-| 左右箭头 | 上一首 / 下一首（播放超过 3 秒时，"上一首"会先回到本曲开头） |
-| 最左按钮 | 顺序播放 → 列表循环 → 单曲循环 → 随机播放 |
-| 最右按钮 | 展开播放列表，双击或回车切歌，点外面收起 |
-| 鼠标滚轮 | 放在播放器上调音量 |
-| 拖动空白处 | 移动位置（可在设置里锁定） |
-| 拖动边缘 / 角落 | 调节窗口大小；右键 → **恢复默认大小** 可还原 |
-| 键盘媒体键 | 播放 / 暂停、上一首、下一首 |
-| 托盘图标 | 左键播放 / 暂停，右键打开菜单 |
+| Round center button | Play / Pause; the outer ring shows progress, click it to seek |
+| Left / right arrows | Previous / Next (after 3 seconds of playback, "Previous" first returns to the start of the current track) |
+| Leftmost button | Play in order → Repeat all → Repeat one → Shuffle |
+| Rightmost button | Open the playlist; double-click or press Enter to switch tracks, click outside to close it |
+| Mouse wheel | Adjust volume while hovering over the player |
+| Drag empty space | Move the player (can be locked in Settings) |
+| Drag an edge / corner | Resize the window; right-click → **Restore default size** to reset it |
+| Keyboard media keys | Play / Pause, Previous, Next |
+| Tray icon | Left-click to play / pause, right-click for the menu |
 
-窗口大小范围为 300×136 到 900×260，大小和位置都会自动保存。开启"锁定位置"后，拖动和调节大小都会被禁用。
+The window can be resized from 300×136 to 900×260. Size and position are saved automatically. With **Lock position and size** on, both dragging and resizing are disabled.
 
-## 设置
+Right-click menu: Play / Pause, Previous, Next, Choose music folder…, Rescan music, Settings…, Lock position and size, Start with Windows, Reset position, Restore default size, Quit.
 
-右键 → **设置…**：文字颜色、按钮图标颜色、主题色（默认 `#675e55`）、播放器背景阴影深浅（调到 0 几乎完全透明）、字体大小、音乐文件夹、开机自启、媒体键、锁定位置。
+## Settings
 
-改动立即生效，自动保存在 `%APPDATA%\GlassPlayer\config.json`。
+Right-click → **Settings…**: language (English / 中文), text color, button icon color, theme color (default `#675e55`), background shadow depth (set to 0 for an almost fully transparent look), font size, music folder, start with Windows, media keys, and lock position and size.
 
-## 字体（可选）
+Changes take effect immediately and are saved automatically to `%APPDATA%\GlassPlayer\config.json`.
 
-推荐安装这两款免费字体（Google Fonts 可下载）：
+## Fonts (optional)
 
-- Cormorant Garamond（英文标题）
-- Noto Serif SC（中文）
+For the intended look, install these two free fonts (available from Google Fonts):
 
-不装也能用，会自动换成 Georgia / 微软雅黑。
+- Cormorant Garamond (Latin titles)
+- Noto Serif SC (Chinese text)
 
-## 常见问题
+The player works without them and falls back to Georgia / Microsoft YaHei.
 
-- **壁纸太亮看不清字**：设置里把"背景阴影深浅"调大一点。
-- **媒体键没反应**：可能被其他播放器占用了，关掉那个软件后重启 GlassPlayer。
-- **某些歌放不了**：程序会自动跳过。
-- **杀毒软件报毒**：PyInstaller 打包的程序偶尔会被误报，添加信任即可。
-- **打包失败**：查看 `build.bat` 窗口里的报错信息。
+## FAQ
+
+- **Text is hard to read on a bright wallpaper**: increase "Background shadow depth" in Settings.
+- **Media keys do nothing**: another player may be using them. Close it and restart GlassPlayer.
+- **Some songs won't play**: the player skips them automatically.
+- **Antivirus flags the exe**: apps packaged with PyInstaller are occasionally false-flagged; add it to your trusted list.
+- **The build fails**: check the error message in the `build.bat` window.

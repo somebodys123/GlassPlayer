@@ -13,7 +13,8 @@ from PySide6.QtWidgets import (QAbstractButton, QAbstractItemView, QGraphicsDrop
                                QVBoxLayout, QWidget)
 
 import winsys
-from player import MODE_NAMES, fmt_time
+from i18n import on_change, tr
+from player import artist_name, fmt_time, mode_name
 
 # ---------------- 图标（细线条 SVG） ----------------
 _SVG_HEAD = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
@@ -180,7 +181,7 @@ class PlayRing(QWidget):
         self.progress = 0.0
         self.playing = False
         self.theme = "#675e55"
-        self.setToolTip("播放 / 暂停（点击圆环可跳转）")
+        self.setToolTip(tr("tip_ring"))
 
     def set_progress(self, f: float):
         f = max(0.0, min(1.0, f))
@@ -322,11 +323,11 @@ class PlayerWidget(GlassWindow):
 
         row = QHBoxLayout()
         row.setSpacing(0)
-        self.mode_btn = IconButton("mode0", MODE_NAMES[0])
-        self.prev_btn = IconButton("prev", "上一首", icon_px=22)
+        self.mode_btn = IconButton("mode0", mode_name(0))
+        self.prev_btn = IconButton("prev", tr("prev"), icon_px=22)
         self.ring = PlayRing()
-        self.next_btn = IconButton("next", "下一首", icon_px=22)
-        self.list_btn = IconButton("list", "播放列表")
+        self.next_btn = IconButton("next", tr("next"), icon_px=22)
+        self.list_btn = IconButton("list", tr("playlist"))
         for i, w in enumerate([self.mode_btn, self.prev_btn, self.ring, self.next_btn, self.list_btn]):
             if i:
                 row.addStretch(1)
@@ -353,6 +354,7 @@ class PlayerWidget(GlassWindow):
         self.apply_style()
         self.on_mode(core.mode)
         self.on_track(-1)
+        on_change(self.retranslate)
 
     # ---------- 外观 ----------
     def apply_style(self):
@@ -375,20 +377,32 @@ class PlayerWidget(GlassWindow):
         self.title.update()
         self.update()
 
-    def on_track(self, i):
+    def _show_track_text(self):
         t = self.core.current()
         if t:
             self.title.set_text(t["title"])
-            self.artist.setText(f'{t["artist"]}  ·  {fmt_time(t["duration"])}')
+            self.artist.setText(f'{artist_name(t)}  ·  {fmt_time(t["duration"])}')
         elif not self.core.tracks:
-            self.title.set_text("未找到音乐")
-            self.artist.setText("右键 → 选择音乐文件夹")
+            self.title.set_text(tr("no_music"))
+            self.artist.setText(tr("no_music_hint"))
+
+    def on_track(self, i):
+        self._show_track_text()
         self.ring.set_progress(0)
 
     def on_mode(self, m):
-        self.mode_btn.set_icon(f"mode{m}", MODE_NAMES[m])
+        self.mode_btn.set_icon(f"mode{m}", mode_name(m))
         if self.isVisible():
-            self.show_toast(MODE_NAMES[m])
+            self.show_toast(mode_name(m))
+
+    def retranslate(self):
+        """界面语言切换后刷新所有文字（不打断播放进度）"""
+        self.mode_btn.set_icon(f"mode{self.core.mode}", mode_name(self.core.mode))
+        for b, key in ((self.prev_btn, "prev"), (self.next_btn, "next"), (self.list_btn, "playlist")):
+            b.set_icon(b.icon, tr(key))
+        self.ring.setToolTip(tr("tip_ring"))
+        self._show_track_text()
+        self.toast.hide()
 
     def show_toast(self, text):
         self.toast.setText(text)
@@ -510,7 +524,7 @@ class PlayerWidget(GlassWindow):
         if dy:
             v = self.core.volume() + (5 if dy > 0 else -5)
             self.core.set_volume(v)
-            self.show_toast(f"音量 {self.core.volume()}%")
+            self.show_toast(tr("volume", v=self.core.volume()))
 
     # ---------- 媒体键 ----------
     def set_media_keys(self, on: bool):
@@ -590,7 +604,7 @@ class TrackDelegate(QStyledItemDelegate):
         p.setFont(af)
         p.setPen(qc(text, 150))
         p.drawText(QRectF(tx, top + th, tw, ah), Qt.AlignLeft | Qt.AlignVCenter,
-                   QFontMetrics(af).elidedText(t["artist"], Qt.ElideRight, int(tw)))
+                   QFontMetrics(af).elidedText(artist_name(t), Qt.ElideRight, int(tw)))
         p.setFont(make_font(14 * s, latin=True))
         p.setPen(qc(text, 180))
         p.drawText(QRectF(r.right() - 50, r.top(), 42, r.height()), Qt.AlignRight | Qt.AlignVCenter,
@@ -613,7 +627,7 @@ class PlaylistPanel(GlassWindow):
         lay.setSpacing(6)
         head = QHBoxLayout()
         head.setContentsMargins(8, 0, 8, 6)
-        self.h_title = QLabel("Playlist")
+        self.h_title = QLabel(tr("playlist"))
         self.h_info = QLabel()
         head.addWidget(self.h_title)
         head.addStretch(1)
@@ -643,7 +657,7 @@ class PlaylistPanel(GlassWindow):
         self.list.itemActivated.connect(lambda it: self.core.play_index(it.data(Qt.UserRole)))
         lay.addWidget(self.list)
 
-        self.empty = QLabel("文件夹里还没有音乐\n右键播放器 → 选择音乐文件夹")
+        self.empty = QLabel(tr("empty_list"))
         self.empty.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.empty)
 
@@ -655,6 +669,7 @@ class PlaylistPanel(GlassWindow):
         core.modeChanged.connect(lambda _: self.update_info())
         self.apply_style()
         self.rebuild()
+        on_change(self.retranslate)
 
     def apply_style(self):
         s = self.cfg.get("font_scale") / 100
@@ -670,7 +685,15 @@ class PlaylistPanel(GlassWindow):
         self.update()
 
     def update_info(self):
-        self.h_info.setText(f"{len(self.core.tracks)} 首 · {MODE_NAMES[self.core.mode]}")
+        n = len(self.core.tracks)
+        count = tr("tracks_one" if n == 1 else "tracks_many", n=n)
+        self.h_info.setText(f"{count} · {mode_name(self.core.mode)}")
+
+    def retranslate(self):
+        self.h_title.setText(tr("playlist"))
+        self.empty.setText(tr("empty_list"))
+        self.update_info()
+        self.list.viewport().update()
 
     def rebuild(self):
         self.list.clear()
